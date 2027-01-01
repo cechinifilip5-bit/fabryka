@@ -43,7 +43,10 @@ def call_groq(api_key, system_prompt, user_prompt):
         }
         try:
             res = requests.post(url, headers=headers, json=payload, timeout=22)
-            data = res.json()
+            try:
+                data = res.json()
+            except Exception:
+                data = {}
             if res.status_code == 200:
                 return True, data["choices"][0]["message"]["content"].strip()
             last_error = data.get("error", {}).get("message", f"HTTP {res.status_code}")
@@ -92,7 +95,7 @@ def call_gemini(api_key, system_prompt, user_prompt):
     last_error = "Brak dostępnego darmowego modelu na tym kluczu."
 
     for model in candidates:
-        if time.time() - start > 23:
+        if time.time() - start > 35:
             break
         if "gemma" in model.lower():
             combined = f"{system_prompt}\n\n{user_prompt}" if system_prompt else user_prompt
@@ -109,7 +112,10 @@ def call_gemini(api_key, system_prompt, user_prompt):
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
         try:
             res = requests.post(url, json=payload, timeout=20)
-            data = res.json()
+            try:
+                data = res.json()
+            except Exception:
+                data = {}
             if res.status_code == 200:
                 parts = data["candidates"][0]["content"]["parts"]
                 text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
@@ -118,7 +124,7 @@ def call_gemini(api_key, system_prompt, user_prompt):
             last_error = f"({model}) {msg}"
             if "api key not valid" in msg.lower():
                 return False, "Nieprawidłowy klucz API."
-            if res.status_code in (400, 403, 404, 429):
+            if res.status_code in (400, 403, 404, 429, 500, 502, 503, 504):
                 continue
             return False, last_error
         except Exception as e:
@@ -177,7 +183,6 @@ def get_font(size):
 
 def generate_tts(text, out_mp3):
     clean = re.sub(r"[\*#_`\[\]]+", "", text).strip() or "Scena filmu."
-    # 1. Próba: naturalny polski lektor (Microsoft Edge Neural)
     try:
         import edge_tts
 
@@ -191,7 +196,6 @@ def generate_tts(text, out_mp3):
     except Exception:
         pass
 
-    # 2. Fallback: niezawodny Google TTS po polsku
     from gtts import gTTS
     gTTS(text=clean, lang="pl").save(out_mp3)
     return True
@@ -259,12 +263,10 @@ def render_scene_frame(bg_img, caption, idx, total, out_jpg):
     overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     od = ImageDraw.Draw(overlay)
 
-    # Ciemny gradient na dole pod napisy
     for y in range(int(H * 0.45), H):
         alpha = int(215 * ((y - H * 0.45) / (H * 0.55)))
         od.line([(0, y), (W, y)], fill=(0, 0, 0, alpha))
 
-    # Pasek postępu u góry
     od.rectangle([(24, 28), (W - 24, 36)], fill=(255, 255, 255, 65))
     prog_w = int((W - 48) * ((idx + 1) / max(1, total)))
     od.rectangle([(24, 28), (24 + prog_w, 36)], fill=(56, 189, 248, 255))
@@ -272,7 +274,6 @@ def render_scene_frame(bg_img, caption, idx, total, out_jpg):
     img = Image.alpha_composite(img, overlay)
     draw = ImageDraw.Draw(img)
 
-    # Napisy TikTok
     font = get_font(34)
     lines = wrap_text(draw, caption.upper(), font, W - 64)
     line_h = 44
@@ -310,7 +311,6 @@ def parse_scenes(raw_text, topic):
     except Exception:
         pass
 
-    # Awaryjny podział, jeśli AI nie zwróci idealnego JSON-a
     parts = [p.strip() for p in re.split(r"(?<=[.!?])\s+", raw_text) if len(p.strip()) > 12]
     if not parts:
         parts = [f"Zobacz historię: {topic}."]
@@ -370,7 +370,7 @@ def video_plan():
         '- "narration": krótkie, naturalne zdanie po polsku dla lektora (max 15 słów)\n'
         '- "caption": krótki napis na ekran po polsku (max 8 słów)\n'
         '- "visual_prompt": szczegółowy opis zdjęcia tej sceny po ANGIELSKU (bez tekstu na obrazku)\n'
-        "Zwróć wyłącznie JSON: [{\"narration\":\"...\",\"caption\":\"...\",\"visual_prompt\":\"...\"}]"
+        'Zwróć wyłącznie JSON: [{"narration":"...","caption":"...","visual_prompt":"..."}]'
     )
 
     ok, raw = call_ai(api_key, sys_p, usr_p)

@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Fabryka Agentów AI</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0b0e14; color: #eef2ff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: max(16px, env(safe-area-inset-top)) 14px 48px;
+    max-width: 680px; margin: 0 auto;
+  }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  h1 { font-size: 21px; font-weight: 800; letter-spacing: -0.4px; }
+  h1 span { color: #38bdf8; }
+  .pill {
+    font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+    background: rgba(56,189,248,0.15); color: #38bdf8; border: 1px solid rgba(56,189,248,0.35);
+  }
+  .card {
+    background: #141923; border: 1px solid #242c3d; border-radius: 16px;
+    padding: 14px; margin-bottom: 14px;
+  }
+  label { display: block; font-size: 12px; font-weight: 700; color: #94a3b8; margin-bottom: 6px; }
+  input[type="password"], textarea {
+    width: 100%; background: #0c1018; color: #fff; border: 1px solid #2a3449;
+    border-radius: 12px; padding: 11px 12px; font-size: 15px; outline: none; font-family: inherit;
+  }
+  input:focus, textarea:focus { border-color: #38bdf8; }
+  textarea { min-height: 78px; resize: vertical; }
+  .presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .preset-btn {
+    background: #0c1018; color: #cbd5e1; border: 1px solid #2a3449;
+    border-radius: 12px; padding: 10px 6px; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .preset-btn.active { background: rgba(56,189,248,0.16); border-color: #38bdf8; color: #fff; }
+  .auto-row {
+    display: flex; align-items: center; gap: 9px; margin-top: 10px;
+    font-size: 13px; font-weight: 700; color: #cbd5e1;
+  }
+  .auto-row input { width: 18px; height: 18px; accent-color: #38bdf8; }
+  .run-btn {
+    width: 100%; padding: 14px; border: none; border-radius: 14px; margin-top: 12px;
+    background: linear-gradient(135deg, #0284c7, #38bdf8); color: #04111d;
+    font-size: 16px; font-weight: 800; cursor: pointer;
+  }
+  .run-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .pipeline { display: flex; flex-direction: column; gap: 12px; }
+  .agent-card {
+    background: #141923; border: 1px solid #242c3d; border-radius: 16px; padding: 14px;
+    transition: border-color 0.2s;
+  }
+  .agent-card.working { border-color: #facc15; box-shadow: 0 0 18px rgba(250,204,21,0.12); }
+  .agent-card.done    { border-color: #22c55e; }
+  .agent-card.error   { border-color: #ef4444; }
+  .agent-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .agent-name { font-size: 14px; font-weight: 800; }
+  .agent-status { font-size: 11px; font-weight: 700; color: #64748b; }
+  .working .agent-status { color: #facc15; }
+  .done .agent-status    { color: #22c55e; }
+  .error .agent-status   { color: #ef4444; }
+  .agent-out {
+    background: #0c1018; border-radius: 10px; padding: 10px 12px;
+    font-size: 13.5px; line-height: 1.5; color: #e2e8f0;
+    white-space: pre-wrap; word-break: break-word; min-height: 44px;
+  }
+  .copy-btn, .vid-btn {
+    margin-top: 8px; background: #1e2636; color: #cbd5e1; border: 1px solid #334155;
+    border-radius: 10px; padding: 8px 13px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+    display: none; text-decoration: none;
+  }
+  .done .copy-btn { display: inline-block; }
+  .vid-wrap { margin-top: 10px; display: none; flex-direction: column; gap: 10px; align-items: center; }
+  .vid-wrap video {
+    width: 100%; max-width: 320px; border-radius: 14px;
+    background: #000; border: 1px solid #2a3449;
+  }
+  .dl-btn {
+    width: 100%; text-align: center; padding: 12px; border-radius: 12px;
+    background: #22c55e; color: #052e16; font-weight: 800; font-size: 14px; text-decoration: none;
+  }
+  .prog-bar-wrap {
+    width: 100%; height: 8px; background: #0c1018; border-radius: 99px;
+    overflow: hidden; margin-top: 8px; display: none;
+  }
+  .prog-bar { height: 100%; width: 0%; background: #38bdf8; transition: width 0.3s; }
+  .hint { font-size: 11.5px; color: #64748b; margin-top: 6px; }
+  .hint a { color: #38bdf8; text-decoration: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>FABRYKA <span>AI + WIDEO</span></h1>
+  <div class="pill" id="keyBadge">4 AGENTÓW</div>
+</header>
+
+<div class="card" id="keyCard">
+  <label for="apiKey">Klucz API (Google AI Studio lub Groq gsk_...)</label>
+  <input id="apiKey" type="password" placeholder="AIzaSy... lub gsk_...">
+  <div class="hint">Darmowy klucz: <a href="https://console.groq.com/keys" target="_blank">Groq</a> lub <a href="https://aistudio.google.com/apikey" target="_blank">Google AI Studio</a></div>
+</div>
+
+<div class="card">
+  <label>Wybierz linię produkcyjną</label>
+  <div class="presets">
+    <button class="preset-btn active" onclick="selectPreset('tiktok', this)">🎬 TikTok / Shorts</button>
+    <button class="preset-btn" onclick="selectPreset('biznes', this)">💼 Biznes / Apka</button>
+    <button class="preset-btn" onclick="selectPreset('nauka', this)">🧠 Projekt / Nauka</button>
+  </div>
+
+  <label for="topic">Temat / Zlecenie dla fabryki</label>
+  <textarea id="topic" placeholder="Np. Filmik jak 2 typów kupują BMW E46 grata i robią driftowóz..."></textarea>
+
+  <label class="auto-row">
+    <input type="checkbox" id="autoVideo" checked>
+    <span>Automatycznie wygeneruj gotowy filmik MP4 z lektorem i napisami</span>
+  </label>
+
+  <button class="run-btn" id="runBtn" onclick="startFactory()">URUCHOM FABRYKĘ AI ▶</button>
+</div>
+
+<div class="pipeline" id="pipeline"></div>
+
+<script>
+const PRESETS = {
+  tiktok: [
+    {
+      name: "1. Agent Strateg (Hooki i Kąt)",
+      sys: "Jesteś strategiem viralowych filmów TikTok/Reels/Shorts. Piszesz po polsku, krótko i konkretnie.",
+      buildPrompt: (topic) => `Temat: ${topic}\n\nWymyśl 3 mocne hooki (pierwsze 3 sekundy filmu) oraz wybierz najlepszy pomysł na viralową strukturę filmu (30-45 sek).`
+    },
+    {
+      name: "2. Agent Scenarzysta",
+      sys: "Jesteś scenarzystą krótkich form wideo. Piszesz dynamiczny, naturalny scenariusz po polsku z podziałem na ujęcia i tekst lektora.",
+      buildPrompt: (topic, prev) => `Temat: ${topic}\n\nStrategia od Agenta 1:\n${prev[0]}\n\nNapisz gotowy, pełny scenariusz wideo krok po kroku (co widać na ekranie + co mówić słowo w słowo).`
+    },
+    {
+      name: "3. Agent Marketing (Tytuł, Opis, Tagi)",
+      sys: "Jesteś specjalistą od zasięgów w social media. Piszesz zwięźle po polsku.",
+      buildPrompt: (topic, prev) => `Scenariusz od Agenta 2:\n${prev[1]}\n\nStwórz:\n1) 3 klikalne tytuły\n2) Gotowy opis pod film (z wezwaniem do komentarza)\n3) 8 trafnych hashtagów.`
+    }
+  ],
+  biznes: [
+    {
+      name: "1. Agent Pomysłodawca",
+      sys: "Jesteś założycielem startupów. Piszesz po polsku konkretnie.",
+      buildPrompt: (topic) => `Pomysł/branża: ${topic}\n\nZaprojektuj konkretny produkt/aplikację: jaki problem rozwiązuje, kto jest klientem i jak na tym zarabiać.`
+    },
+    {
+      name: "2. Agent Architekt MVP",
+      sys: "Jesteś architektem produktu. Piszesz po polsku listą konkretów.",
+      buildPrompt: (topic, prev) => `Koncepcja:\n${prev[0]}\n\nRozpisz MVP do zbudowania w weekend: 5 kluczowych funkcji i ekrany.`
+    },
+    {
+      name: "3. Agent Copywriter",
+      sys: "Jesteś copywriterem stron sprzedażowych. Piszesz krótko po polsku.",
+      buildPrompt: (topic, prev) => `Produkt:\n${prev[0]}\n\n${prev[1]}\n\nNapisz nazwę, slogan, nagłówek na stronę i post promocyjny.`
+    }
+  ],
+  nauka: [
+    {
+      name: "1. Agent Badacz (Plan)",
+      sys: "Jesteś mentorem edukacyjnym. Piszesz jasno po polsku.",
+      buildPrompt: (topic) => `Temat: ${topic}\n\nRozbij temat na 5 najważniejszych zagadnień od podstaw.`
+    },
+    {
+      name: "2. Agent Nauczyciel",
+      sys: "Wyjaśniasz trudne tematy prostym językiem po polsku.",
+      buildPrompt: (topic, prev) => `Plan:\n${prev[0]}\n\nWytłumacz każde zagadnienie krótko na przykładzie.`
+    },
+    {
+      name: "3. Agent Egzaminator",
+      sys: "Tworzysz krótką ściągę i quiz po polsku.",
+      buildPrompt: (topic, prev) => `Materiał:\n${prev[1]}\n\nZrób ściągę w 5 punktach i 3 pytania A/B/C z odpowiedziami.`
+    }
+  ]
+};
+
+let currentPreset = 'tiktok';
+let lastScript = '';
+const keyInput = document.getElementById('apiKey');
+keyInput.value = localStorage.getItem('gemini_factory_key') || '';
+keyInput.addEventListener('input', () => localStorage.setItem('gemini_factory_key', keyInput.value.trim()));
+
+fetch('/api/status').then(r => r.json()).then(d => {
+  if (d.has_server_key) {
+    document.getElementById('keyCard').style.display = 'none';
+    document.getElementById('keyBadge').textContent = 'KLUCZ SERWERA ✓';
+  }
+}).catch(() => {});
+
+function selectPreset(id, btn) {
+  currentPreset = id;
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderEmptyCards();
+}
+
+function renderEmptyCards() {
+  const pipe = document.getElementById('pipeline');
+  const cards = PRESETS[currentPreset].map((ag, i) => `
+    <div class="agent-card" id="card-${i}">
+      <div class="agent-head">
+        <div class="agent-name">${ag.name}</div>
+        <div class="agent-status" id="st-${i}">CZEKA</div>
+      </div>
+      <div class="agent-out" id="out-${i}">Gotowy do pracy...</div>
+      <button class="copy-btn" onclick="copyOut(${i}, this)">📋 Kopiuj wynik</button>
+    </div>
+  `).join('');
+
+  const videoCard = `
+    <div class="agent-card" id="card-vid">
+      <div class="agent-head">
+        <div class="agent-name">4. Agent Reżyser (Generator Wideo MP4)</div>
+        <div class="agent-status" id="st-vid">CZEKA</div>
+      </div>
+      <div class="agent-out" id="out-vid">Sam wygeneruje 5 scen AI, nagra polskiego lektora, doda napisy i złoży gotowy filmik MP4...</div>
+      <div class="prog-bar-wrap" id="progWrap"><div class="prog-bar" id="progBar"></div></div>
+      <div class="vid-wrap" id="vidWrap">
+        <video id="vidPlayer" controls playsinline webkit-playsinline></video>
+        <a id="vidDl" class="dl-btn" download="fabryka_ai.mp4">⬇ Pobierz filmik MP4 na iPhone</a>
+      </div>
+      <button class="vid-btn" id="manualVidBtn" onclick="buildVideo(document.getElementById('topic').value.trim(), lastScript)">🎬 Wygeneruj filmik ponownie</button>
+    </div>
+  `;
+  pipe.innerHTML = cards + videoCard;
+}
+
+function copyOut(i, btn) {
+  const txt = document.getElementById(`out-${i}`).textContent;
+  navigator.clipboard.writeText(txt).then(() => {
+    btn.textContent = '✓ Skopiowano!';
+    setTimeout(() => btn.textContent = '📋 Kopiuj wynik', 1400);
+  });
+}
+
+async function buildVideo(topic, script) {
+  const apiKey = keyInput.value.trim();
+  const card = document.getElementById('card-vid');
+  const st = document.getElementById('st-vid');
+  const out = document.getElementById('out-vid');
+  const progWrap = document.getElementById('progWrap');
+  const progBar = document.getElementById('progBar');
+  const vidWrap = document.getElementById('vidWrap');
+  const manualBtn = document.getElementById('manualVidBtn');
+
+  card.className = 'agent-card working';
+  st.textContent = 'PLANOWANIE...';
+  out.textContent = 'Reżyser dzieli scenariusz na 5 scen wideo...';
+  progWrap.style.display = 'block';
+  progBar.style.width = '10%';
+  vidWrap.style.display = 'none';
+  manualBtn.style.display = 'none';
+
+  try {
+    const planRes = await fetch('/api/video/plan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ api_key: apiKey, topic, script })
+    });
+    const plan = await planRes.json();
+    if (!plan.ok) throw new Error(plan.error || 'Błąd planowania scen');
+
+    const { job_id, scenes } = plan;
+    for (let i = 0; i < scenes.length; i++) {
+      st.textContent = `SCENA ${i + 1}/${scenes.length}`;
+      out.textContent = `Generuję scenę ${i + 1}/${scenes.length} (obraz AI + polski lektor + napisy):\n„${scenes[i].narration}”`;
+      progBar.style.width = `${15 + Math.round(((i + 0.5) / scenes.length) * 70)}%`;
+
+      const scRes = await fetch('/api/video/scene', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          job_id,
+          index: i,
+          total: scenes.length,
+          narration: scenes[i].narration,
+          caption: scenes[i].caption,
+          visual_prompt: scenes[i].visual_prompt
+        })
+      });
+      const scData = await scRes.json();
+      if (!scData.ok) throw new Error(scData.error || `Błąd sceny ${i + 1}`);
+    }
+
+    st.textContent = 'MONTAŻ MP4...';
+    out.textContent = 'Łączę wszystkie sceny w jeden plik MP4...';
+    progBar.style.width = '92%';
+
+    const mergeRes = await fetch('/api/video/merge', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ job_id, count: scenes.length })
+    });
+    const mergeData = await mergeRes.json();
+    if (!mergeData.ok) throw new Error(mergeData.error || 'Błąd składania wideo');
+
+    progBar.style.width = '100%';
+    card.className = 'agent-card done';
+    st.textContent = 'FILMIK GOTOWY ✓';
+    out.textContent = `Zmontowano ${scenes.length} scen z polskim lektorem i napisami. Kliknij Play poniżej!`;
+
+    const videoUrl = mergeData.video_url + '?t=' + Date.now();
+    document.getElementById('vidPlayer').src = videoUrl;
+    document.getElementById('vidDl').href = videoUrl;
+    vidWrap.style.display = 'flex';
+    manualBtn.style.display = 'inline-block';
+  } catch (err) {
+    card.className = 'agent-card error';
+    st.textContent = 'BŁĄD WIDEO';
+    out.textContent = 'Błąd generatora wideo: ' + err.message;
+    manualBtn.style.display = 'inline-block';
+  }
+}
+
+async function startFactory() {
+  const topic = document.getElementById('topic').value.trim();
+  const apiKey = keyInput.value.trim();
+  if (!topic) { alert('Wpisz temat zadania!'); return; }
+
+  const btn = document.getElementById('runBtn');
+  btn.disabled = true;
+  btn.textContent = 'FABRYKA PRACUJE...';
+  renderEmptyCards();
+
+  const agents = PRESETS[currentPreset];
+  const outputs = [];
+  let allOk = true;
+
+  for (let i = 0; i < agents.length; i++) {
+    const card = document.getElementById(`card-${i}`);
+    const st = document.getElementById(`st-${i}`);
+    const out = document.getElementById(`out-${i}`);
+
+    card.className = 'agent-card working';
+    st.textContent = 'PRACUJE...';
+    out.textContent = 'Generowanie odpowiedzi AI...';
+
+    try {
+      const res = await fetch('/api/agent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          api_key: apiKey,
+          system_prompt: agents[i].sys,
+          user_prompt: agents[i].buildPrompt(topic, outputs)
+        })
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Błąd agenta');
+
+      outputs.push(data.output);
+      card.className = 'agent-card done';
+      st.textContent = 'GOTOWE ✓';
+      out.textContent = data.output;
+    } catch (err) {
+      card.className = 'agent-card error';
+      st.textContent = 'BŁĄD';
+      out.textContent = 'Błąd: ' + err.message;
+      allOk = false;
+      break;
+    }
+  }
+
+  if (allOk) {
+    lastScript = outputs[1] || outputs[0] || topic;
+    if (document.getElementById('autoVideo').checked) {
+      await buildVideo(topic, lastScript);
+    } else {
+      document.getElementById('manualVidBtn').style.display = 'inline-block';
+    }
+  }
+
+  btn.disabled = false;
+  btn.textContent = 'URUCHOM FABRYKĘ AI ▶';
+}
+
+renderEmptyCards();
+</script>
+</body>
+</html>

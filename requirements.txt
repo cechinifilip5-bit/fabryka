@@ -1,0 +1,7 @@
+flask
+gunicorn
+requests
+Pillow
+imageio-ffmpeg
+edge-tts
+gTTS

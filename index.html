@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Fabryka Agentów AI</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0b0e14; color: #eef2ff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: max(16px, env(safe-area-inset-top)) 14px 40px;
+    max-width: 680px; margin: 0 auto;
+  }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  h1 { font-size: 21px; font-weight: 800; letter-spacing: -0.4px; }
+  h1 span { color: #38bdf8; }
+  .pill {
+    font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+    background: rgba(56,189,248,0.15); color: #38bdf8; border: 1px solid rgba(56,189,248,0.35);
+  }
+  .card {
+    background: #141923; border: 1px solid #242c3d; border-radius: 16px;
+    padding: 14px; margin-bottom: 14px;
+  }
+  label { display: block; font-size: 12px; font-weight: 700; color: #94a3b8; margin-bottom: 6px; }
+  input, textarea {
+    width: 100%; background: #0c1018; color: #fff; border: 1px solid #2a3449;
+    border-radius: 12px; padding: 11px 12px; font-size: 15px; outline: none; font-family: inherit;
+  }
+  input:focus, textarea:focus { border-color: #38bdf8; }
+  textarea { min-height: 78px; resize: vertical; }
+  .presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .preset-btn {
+    background: #0c1018; color: #cbd5e1; border: 1px solid #2a3449;
+    border-radius: 12px; padding: 10px 6px; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .preset-btn.active { background: rgba(56,189,248,0.16); border-color: #38bdf8; color: #fff; }
+  .run-btn {
+    width: 100%; padding: 14px; border: none; border-radius: 14px; margin-top: 12px;
+    background: linear-gradient(135deg, #0284c7, #38bdf8); color: #04111d;
+    font-size: 16px; font-weight: 800; cursor: pointer;
+  }
+  .run-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .pipeline { display: flex; flex-direction: column; gap: 12px; }
+  .agent-card {
+    background: #141923; border: 1px solid #242c3d; border-radius: 16px; padding: 14px;
+    transition: border-color 0.2s;
+  }
+  .agent-card.working { border-color: #facc15; box-shadow: 0 0 18px rgba(250,204,21,0.12); }
+  .agent-card.done    { border-color: #22c55e; }
+  .agent-card.error   { border-color: #ef4444; }
+  .agent-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .agent-name { font-size: 14px; font-weight: 800; }
+  .agent-status { font-size: 11px; font-weight: 700; color: #64748b; }
+  .working .agent-status { color: #facc15; }
+  .done .agent-status    { color: #22c55e; }
+  .error .agent-status   { color: #ef4444; }
+  .agent-out {
+    background: #0c1018; border-radius: 10px; padding: 10px 12px;
+    font-size: 13.5px; line-height: 1.5; color: #e2e8f0;
+    white-space: pre-wrap; word-break: break-word; min-height: 44px;
+  }
+  .copy-btn {
+    margin-top: 8px; background: #1e2636; color: #cbd5e1; border: 1px solid #334155;
+    border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer;
+    display: none;
+  }
+  .done .copy-btn { display: inline-block; }
+  .hint { font-size: 11.5px; color: #64748b; margin-top: 6px; }
+  .hint a { color: #38bdf8; text-decoration: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>FABRYKA <span>AI</span></h1>
+  <div class="pill" id="keyBadge">3 AGENTÓW</div>
+</header>
+
+<div class="card" id="keyCard">
+  <label for="apiKey">Klucz Google Gemini API (zapisuje się w Twoim telefonie)</label>
+  <input id="apiKey" type="password" placeholder="AIzaSy...">
+  <div class="hint">Darmowy klucz weźmiesz w 30 s z <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a></div>
+</div>
+
+<div class="card">
+  <label>Wybierz linię produkcyjną</label>
+  <div class="presets">
+    <button class="preset-btn active" onclick="selectPreset('tiktok', this)">🎬 TikTok / Shorts</button>
+    <button class="preset-btn" onclick="selectPreset('biznes', this)">💼 Biznes / Apka</button>
+    <button class="preset-btn" onclick="selectPreset('nauka', this)">🧠 Projekt / Nauka</button>
+  </div>
+
+  <label for="topic">Temat / Zlecenie dla fabryki</label>
+  <textarea id="topic" placeholder="Np. Filmik jak 2 typów kupują BMW E46 i robią driftowóz..."></textarea>
+
+  <button class="run-btn" id="runBtn" onclick="startFactory()">URUCHOM TAŚMĘ AI ▶</button>
+</div>
+
+<div class="pipeline" id="pipeline"></div>
+
+<script>
+const PRESETS = {
+  tiktok: [
+    {
+      name: "1. Agent Strateg (Hooki i Kąt)",
+      sys: "Jesteś strategiem viralowych filmów TikTok/Reels/Shorts. Piszesz po polsku, krótko i konkretnie.",
+      buildPrompt: (topic) => `Temat: ${topic}\n\nWymyśl 3 mocne hooki (pierwsze 3 sekundy filmu) oraz wybierz najlepszy pomysł na viralową strukturę filmu (30-45 sek).`
+    },
+    {
+      name: "2. Agent Scenarzysta",
+      sys: "Jesteś scenarzystą krótkich form wideo. Piszesz dynamiczny, naturalny scenariusz po polsku z podziałem na ujęcia i tekst lektora.",
+      buildPrompt: (topic, prev) => `Temat: ${topic}\n\nStrategia od Agenta 1:\n${prev[0]}\n\nNapisz gotowy, pełny scenariusz wideo krok po kroku (co widać na ekranie + co mówić słowo w słowo).`
+    },
+    {
+      name: "3. Agent Marketing (Tytuł, Opis, Tagi)",
+      sys: "Jesteś specjalistą od zasięgów w social media. Piszesz zwięźle po polsku.",
+      buildPrompt: (topic, prev) => `Scenariusz od Agenta 2:\n${prev[1]}\n\nStwórz:\n1) 3 klikalne tytuły\n2) Gotowy opis pod film (z wezwaniem do komentarza)\n3) 8 trafnych hashtagów.`
+    }
+  ],
+  biznes: [
+    {
+      name: "1. Agent Pomysłodawca",
+      sys: "Jesteś założycielem startupów. Piszesz po polsku konkretnie, bez lania wody.",
+      buildPrompt: (topic) => `Pomysł/branża: ${topic}\n\nZaprojektuj konkretny produkt/aplikację: jaki problem rozwiązuje, kto jest klientem i jak na tym zarabiać.`
+    },
+    {
+      name: "2. Agent Architekt MVP",
+      sys: "Jesteś architektem produktu (Product Manager). Piszesz po polsku listą konkretów.",
+      buildPrompt: (topic, prev) => `Koncepcja od Agenta 1:\n${prev[0]}\n\nRozpisz minimalną wersję produktu (MVP) do zbudowania w weekend: 5 kluczowych funkcji, ekrany aplikacji i sugerowane technologie.`
+    },
+    {
+      name: "3. Agent Copywriter (Sprzedaż)",
+      sys: "Jesteś copywriterem stron sprzedażowych. Piszesz krótko i przekonująco po polsku.",
+      buildPrompt: (topic, prev) => `Produkt od Agenta 1 i 2:\n${prev[0]}\n\n${prev[1]}\n\nNapisz:\n1) Chwytliwą nazwę i slogan\n2) Nagłówek na stronę główną\n3) Krótki post promocyjny do wrzucenia w sieci.`
+    }
+  ],
+  nauka: [
+    {
+      name: "1. Agent Badacz (Plan)",
+      sys: "Jesteś mentorem edukacyjnym. Piszesz jasno po polsku.",
+      buildPrompt: (topic) => `Temat: ${topic}\n\nRozbij ten temat na 5 najważniejszych zagadnień od podstaw do poziomu zaawansowanego.`
+    },
+    {
+      name: "2. Agent Nauczyciel (Proste Wyjaśnienie)",
+      sys: "Wyjaśniasz trudne tematy prostym językiem i na przykładach z życia. Piszesz po polsku.",
+      buildPrompt: (topic, prev) => `Plan od Agenta 1:\n${prev[0]}\n\nWytłumacz każde z tych zagadnień prosto, krótko i na konkretnym przykładzie.`
+    },
+    {
+      name: "3. Agent Egzaminator (Ściąga + Quiz)",
+      sys: "Tworzysz zwięzłe notatki powtórkowe i krótkie testy po polsku.",
+      buildPrompt: (topic, prev) => `Materiał od Agenta 2:\n${prev[1]}\n\nZrób:\n1) Mini-ściągę w 5 punktach\n2) 3 pytania testowe (A/B/C) z kluczem odpowiedzi na samym dole.`
+    }
+  ]
+};
+
+let currentPreset = 'tiktok';
+const keyInput = document.getElementById('apiKey');
+keyInput.value = localStorage.getItem('gemini_factory_key') || '';
+keyInput.addEventListener('input', () => localStorage.setItem('gemini_factory_key', keyInput.value.trim()));
+
+fetch('/api/status').then(r => r.json()).then(d => {
+  if (d.has_server_key) {
+    document.getElementById('keyCard').style.display = 'none';
+    document.getElementById('keyBadge').textContent = 'KLUCZ SERWERA ✓';
+  }
+}).catch(() => {});
+
+function selectPreset(id, btn) {
+  currentPreset = id;
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderEmptyCards();
+}
+
+function renderEmptyCards() {
+  const pipe = document.getElementById('pipeline');
+  pipe.innerHTML = PRESETS[currentPreset].map((ag, i) => `
+    <div class="agent-card" id="card-${i}">
+      <div class="agent-head">
+        <div class="agent-name">${ag.name}</div>
+        <div class="agent-status" id="st-${i}">CZEKA</div>
+      </div>
+      <div class="agent-out" id="out-${i}">Gotowy do pracy...</div>
+      <button class="copy-btn" onclick="copyOut(${i}, this)">📋 Kopiuj wynik</button>
+    </div>
+  `).join('');
+}
+
+function copyOut(i, btn) {
+  const txt = document.getElementById(`out-${i}`).textContent;
+  navigator.clipboard.writeText(txt).then(() => {
+    btn.textContent = '✓ Skopiowano!';
+    setTimeout(() => btn.textContent = '📋 Kopiuj wynik', 1400);
+  });
+}
+
+async function startFactory() {
+  const topic = document.getElementById('topic').value.trim();
+  const apiKey = keyInput.value.trim();
+  if (!topic) { alert('Wpisz temat zadania!'); return; }
+
+  const btn = document.getElementById('runBtn');
+  btn.disabled = true;
+  btn.textContent = 'FABRYKA PRACUJE...';
+  renderEmptyCards();
+
+  const agents = PRESETS[currentPreset];
+  const outputs = [];
+
+  for (let i = 0; i < agents.length; i++) {
+    const card = document.getElementById(`card-${i}`);
+    const st = document.getElementById(`st-${i}`);
+    const out = document.getElementById(`out-${i}`);
+
+    card.className = 'agent-card working';
+    st.textContent = 'PRACUJE...';
+    out.textContent = 'Generowanie odpowiedzi AI...';
+
+    try {
+      const res = await fetch('/api/agent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          api_key: apiKey,
+          system_prompt: agents[i].sys,
+          user_prompt: agents[i].buildPrompt(topic, outputs)
+        })
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Błąd agenta');
+
+      outputs.push(data.output);
+      card.className = 'agent-card done';
+      st.textContent = 'GOTOWE ✓';
+      out.textContent = data.output;
+    } catch (err) {
+      card.className = 'agent-card error';
+      st.textContent = 'BŁĄD';
+      out.textContent = 'Błąd: ' + err.message;
+      break;
+    }
+  }
+
+  btn.disabled = false;
+  btn.textContent = 'URUCHOM TAŚMĘ AI ▶';
+}
+
+renderEmptyCards();
+</script>
+</body>
+</html>
